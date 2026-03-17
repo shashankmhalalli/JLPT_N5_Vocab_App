@@ -1,0 +1,335 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); color: var(--color-text-primary); }
+.app { padding: 1rem 0; max-width: 680px; margin: 0 auto; }
+.header { margin-bottom: 1.5rem; }
+.header h2 { font-size: 18px; font-weight: 500; }
+.header p { font-size: 14px; color: var(--color-text-secondary); margin-top: 4px; }
+.day-nav { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; }
+.day-nav button { background: transparent; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 6px 14px; font-size: 14px; cursor: pointer; color: var(--color-text-primary); }
+.day-nav button:hover { background: var(--color-background-secondary); }
+.day-nav .day-label { font-size: 15px; font-weight: 500; flex: 1; text-align: center; }
+.progress-bar { height: 6px; background: var(--color-background-secondary); border-radius: 3px; margin-bottom: 1.5rem; overflow: hidden; }
+.progress-fill { height: 100%; background: #1D9E75; border-radius: 3px; transition: width 0.4s; }
+.mode-tabs { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+.mode-tab { padding: 6px 16px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); font-size: 13px; cursor: pointer; background: transparent; color: var(--color-text-secondary); }
+.mode-tab.active { background: var(--color-background-secondary); color: var(--color-text-primary); border-color: var(--color-border-primary); }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 1.5rem; }
+.vocab-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 14px 12px; cursor: pointer; transition: border-color 0.15s; user-select: none; }
+.vocab-card:hover { border-color: var(--color-border-primary); }
+.vocab-card.known { border-color: #1D9E75; background: #E1F5EE; }
+.vocab-card .kanji { font-size: 22px; text-align: center; margin-bottom: 4px; }
+.vocab-card .reading { font-size: 12px; color: var(--color-text-secondary); text-align: center; }
+.vocab-card .meaning { font-size: 12px; color: var(--color-text-primary); text-align: center; margin-top: 6px; display: none; }
+.vocab-card.revealed .meaning { display: block; }
+.quiz-area { }
+.quiz-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 2rem; text-align: center; margin-bottom: 1rem; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.quiz-card .q-main { font-size: 36px; margin-bottom: 8px; }
+.quiz-card .q-sub { font-size: 14px; color: var(--color-text-secondary); }
+.quiz-card .q-answer { font-size: 16px; font-weight: 500; margin-top: 12px; color: #1D9E75; display: none; }
+.quiz-card.show-answer .q-answer { display: block; }
+.quiz-controls { display: flex; gap: 10px; justify-content: center; margin-bottom: 1.5rem; }
+.quiz-controls button { padding: 8px 20px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); font-size: 14px; cursor: pointer; background: transparent; color: var(--color-text-primary); }
+.quiz-controls button:hover { background: var(--color-background-secondary); }
+.btn-correct { border-color: #1D9E75 !important; color: #0F6E56 !important; }
+.btn-wrong { border-color: #D85A30 !important; color: #993C1D !important; }
+.quiz-score { text-align: center; font-size: 14px; color: var(--color-text-secondary); margin-bottom: 1rem; }
+.stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+.stat-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; text-align: center; }
+.stat-card .stat-val { font-size: 22px; font-weight: 500; }
+.stat-card .stat-lbl { font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+.all-done { text-align: center; padding: 2rem; color: var(--color-text-secondary); font-size: 15px; }
+</style>
+
+<div class="app">
+  <div class="header">
+    <h2>JLPT N5 Vocabulary Trainer</h2>
+    <p>20 words per day · ~800 total words · Your July 2026 exam</p>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-val" id="stat-day">1</div><div class="stat-lbl">Today's day</div></div>
+    <div class="stat-card"><div class="stat-val" id="stat-known">0</div><div class="stat-lbl">Words known today</div></div>
+    <div class="stat-card"><div class="stat-val" id="stat-total">0</div><div class="stat-lbl">Total learned</div></div>
+  </div>
+  <div class="day-nav">
+    <button onclick="changeDay(-1)">← Prev</button>
+    <div class="day-label" id="day-label">Day 1</div>
+    <button onclick="changeDay(1)">Next →</button>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="setMode('browse')" id="tab-browse">Browse</button>
+    <button class="mode-tab" onclick="setMode('quiz')" id="tab-quiz">Quiz me</button>
+  </div>
+  <div id="browse-area"></div>
+  <div id="quiz-area" style="display:none"></div>
+</div>
+
+<script>
+const VOCAB = [
+  ["私","わたし","I / me"],["あなた","あなた","you"],["彼","かれ","he / boyfriend"],["彼女","かのじょ","she / girlfriend"],
+  ["人","ひと","person"],["子","こ","child"],["男","おとこ","man / male"],["女","おんな","woman / female"],
+  ["先生","せんせい","teacher"],["学生","がくせい","student"],["友達","ともだち","friend"],["家族","かぞく","family"],
+  ["お父さん","おとうさん","father"],["お母さん","おかあさん","mother"],["お兄さん","おにいさん","older brother"],["お姉さん","おねえさん","older sister"],
+  ["弟","おとうと","younger brother"],["妹","いもうと","younger sister"],["名前","なまえ","name"],["何","なに","what"],
+  ["今","いま","now"],["今日","きょう","today"],["明日","あした","tomorrow"],["昨日","きのう","yesterday"],
+  ["今週","こんしゅう","this week"],["来週","らいしゅう","next week"],["先週","せんしゅう","last week"],["今月","こんげつ","this month"],
+  ["来月","らいげつ","next month"],["今年","ことし","this year"],["来年","らいねん","next year"],["去年","きょねん","last year"],
+  ["朝","あさ","morning"],["昼","ひる","noon / daytime"],["夜","よる","night / evening"],["午前","ごぜん","AM / morning"],
+  ["午後","ごご","PM / afternoon"],["時","じ","o'clock / hour"],["分","ふん/ぷん","minute"],["半","はん","half"],
+  ["一","いち","one"],["二","に","two"],["三","さん","three"],["四","し/よん","four"],
+  ["五","ご","five"],["六","ろく","six"],["七","しち/なな","seven"],["八","はち","eight"],
+  ["九","く/きゅう","nine"],["十","じゅう","ten"],["百","ひゃく","hundred"],["千","せん","thousand"],
+  ["万","まん","ten thousand"],["円","えん","yen"],["日","にち/か","day / sun"],["月","つき/がつ","moon / month"],
+  ["年","ねん","year"],["曜日","ようび","day of the week"],["月曜日","げつようび","Monday"],["火曜日","かようび","Tuesday"],
+  ["水曜日","すいようび","Wednesday"],["木曜日","もくようび","Thursday"],["金曜日","きんようび","Friday"],["土曜日","どようび","Saturday"],
+  ["日曜日","にちようび","Sunday"],["学校","がっこう","school"],["大学","だいがく","university"],["会社","かいしゃ","company"],
+  ["家","いえ/うち","house / home"],["部屋","へや","room"],["トイレ","トイレ","toilet / bathroom"],["お風呂","おふろ","bath"],
+  ["台所","だいどころ","kitchen"],["庭","にわ","garden"],["玄関","げんかん","entrance / front door"],["窓","まど","window"],
+  ["ドア","ドア","door"],["階段","かいだん","stairs"],["机","つくえ","desk"],["椅子","いす","chair"],
+  ["ベッド","ベッド","bed"],["テーブル","テーブル","table"],["本棚","ほんだな","bookshelf"],["冷蔵庫","れいぞうこ","refrigerator"],
+  ["テレビ","テレビ","TV / television"],["電話","でんわ","telephone"],["時計","とけい","clock / watch"],["カメラ","カメラ","camera"],
+  ["本","ほん","book"],["雑誌","ざっし","magazine"],["新聞","しんぶん","newspaper"],["手紙","てがみ","letter"],
+  ["言葉","ことば","word / language"],["日本語","にほんご","Japanese language"],["英語","えいご","English language"],
+  ["食べ物","たべもの","food"],["飲み物","のみもの","drink / beverage"],["ご飯","ごはん","rice / meal"],["パン","パン","bread"],
+  ["肉","にく","meat"],["魚","さかな","fish"],["野菜","やさい","vegetable"],["果物","くだもの","fruit"],
+  ["卵","たまご","egg"],["牛乳","ぎゅうにゅう","milk"],["水","みず","water"],["お茶","おちゃ","tea"],
+  ["コーヒー","コーヒー","coffee"],["ビール","ビール","beer"],["砂糖","さとう","sugar"],["塩","しお","salt"],
+  ["醤油","しょうゆ","soy sauce"],["朝ご飯","あさごはん","breakfast"],["昼ご飯","ひるごはん","lunch"],["晩ご飯","ばんごはん","dinner"],
+  ["レストラン","レストラン","restaurant"],["食堂","しょくどう","cafeteria / diner"],["スーパー","スーパー","supermarket"],["店","みせ","shop / store"],
+  ["銀行","ぎんこう","bank"],["郵便局","ゆうびんきょく","post office"],["病院","びょういん","hospital"],["駅","えき","station"],
+  ["電車","でんしゃ","train"],["バス","バス","bus"],["タクシー","タクシー","taxi"],["飛行機","ひこうき","airplane"],
+  ["車","くるま","car"],["自転車","じてんしゃ","bicycle"],["地下鉄","ちかてつ","subway"],["道","みち","road / way"],
+  ["橋","はし","bridge"],["交差点","こうさてん","intersection"],["地図","ちず","map"],["右","みぎ","right"],
+  ["左","ひだり","left"],["前","まえ","front / before"],["後ろ","うしろ","back / behind"],["上","うえ","above / up"],
+  ["下","した","below / down"],["中","なか","inside / middle"],["外","そと","outside"],["隣","となり","next to"],
+  ["近く","ちかく","nearby"],["遠く","とおく","far away"],["東","ひがし","east"],["西","にし","west"],
+  ["南","みなみ","south"],["北","きた","north"],["国","くに","country"],["日本","にほん","Japan"],
+  ["東京","とうきょう","Tokyo"],["大阪","おおさか","Osaka"],["山","やま","mountain"],["川","かわ","river"],
+  ["海","うみ","sea / ocean"],["空","そら","sky"],["天気","てんき","weather"],["晴れ","はれ","sunny / clear"],
+  ["雨","あめ","rain"],["雪","ゆき","snow"],["風","かぜ","wind"],["暑い","あつい","hot (weather)"],
+  ["寒い","さむい","cold (weather)"],["暖かい","あたたかい","warm"],["涼しい","すずしい","cool / refreshing"],["春","はる","spring"],
+  ["夏","なつ","summer"],["秋","あき","autumn / fall"],["冬","ふゆ","winter"],["花","はな","flower"],
+  ["木","き","tree"],["草","くさ","grass"],["犬","いぬ","dog"],["猫","ねこ","cat"],
+  ["鳥","とり","bird"],["魚","さかな","fish (animal)"],["体","からだ","body"],["頭","あたま","head"],
+  ["顔","かお","face"],["目","め","eye"],["耳","みみ","ear"],["口","くち","mouth"],
+  ["鼻","はな","nose"],["歯","は","tooth"],["手","て","hand"],["足","あし","foot / leg"],
+  ["背","せ","back / height"],["声","こえ","voice"],["心","こころ","heart / mind"],["気","き","spirit / feeling"],
+  ["病気","びょうき","illness / sickness"],["薬","くすり","medicine"],["元気","げんき","healthy / energetic"],["大丈夫","だいじょうぶ","all right / OK"],
+  ["服","ふく","clothes"],["シャツ","シャツ","shirt"],["ズボン","ズボン","trousers / pants"],["スカート","スカート","skirt"],
+  ["靴","くつ","shoes"],["帽子","ぼうし","hat"],["眼鏡","めがね","glasses"],["かばん","かばん","bag"],
+  ["財布","さいふ","wallet"],["傘","かさ","umbrella"],["お金","おかね","money"],["切符","きっぷ","ticket"],
+  ["鍵","かぎ","key"],["写真","しゃしん","photograph"],["色","いろ","color"],["白","しろ","white"],
+  ["黒","くろ","black"],["赤","あか","red"],["青","あお","blue"],["黄色","きいろ","yellow"],
+  ["緑","みどり","green"],["茶色","ちゃいろ","brown"],["大きい","おおきい","big / large"],["小さい","ちいさい","small / little"],
+  ["長い","ながい","long"],["短い","みじかい","short"],["高い","たかい","tall / expensive"],["低い","ひくい","low / short (height)"],
+  ["安い","やすい","cheap / inexpensive"],["新しい","あたらしい","new"],["古い","ふるい","old (object)"],["若い","わかい","young"],
+  ["良い","よい/いい","good"],["悪い","わるい","bad"],["多い","おおい","many / a lot"],["少ない","すくない","few / a little"],
+  ["難しい","むずかしい","difficult"],["易しい","やさしい","easy / kind"],["面白い","おもしろい","interesting / funny"],["つまらない","つまらない","boring"],
+  ["嬉しい","うれしい","happy / glad"],["悲しい","かなしい","sad"],["楽しい","たのしい","fun / enjoyable"],["怖い","こわい","scary"],
+  ["痛い","いたい","painful / ouch"],["眠い","ねむい","sleepy"],["忙しい","いそがしい","busy"],["暇","ひま","free time / bored"],
+  ["好き","すき","to like"],["嫌い","きらい","to dislike"],["上手","じょうず","good at / skilled"],["下手","へた","bad at / unskilled"],
+  ["有名","ゆうめい","famous"],["大切","たいせつ","important / precious"],["大丈夫","だいじょうぶ","OK / no problem"],["必要","ひつよう","necessary"],
+  ["食べる","たべる","to eat"],["飲む","のむ","to drink"],["見る","みる","to see / look / watch"],["聞く","きく","to listen / ask"],
+  ["話す","はなす","to speak / talk"],["読む","よむ","to read"],["書く","かく","to write"],["買う","かう","to buy"],
+  ["売る","うる","to sell"],["使う","つかう","to use"],["作る","つくる","to make / create"],["洗う","あらう","to wash"],
+  ["起きる","おきる","to wake up / get up"],["寝る","ねる","to sleep / go to bed"],["来る","くる","to come"],["行く","いく","to go"],
+  ["帰る","かえる","to return / go home"],["出る","でる","to leave / go out"],["入る","はいる","to enter"],["乗る","のる","to ride / board"],
+  ["降りる","おりる","to get off / descend"],["歩く","あるく","to walk"],["走る","はしる","to run"],["泳ぐ","およぐ","to swim"],
+  ["座る","すわる","to sit"],["立つ","たつ","to stand"],["開ける","あける","to open"],["閉める","しめる","to close"],
+  ["始まる","はじまる","to begin (intr.)"],["終わる","おわる","to end (intr.)"],["分かる","わかる","to understand"],["知る","しる","to know"],
+  ["思う","おもう","to think"],["言う","いう","to say"],["教える","おしえる","to teach / tell"],["習う","ならう","to learn"],
+  ["勉強する","べんきょうする","to study"],["仕事する","しごとする","to work"],["遊ぶ","あそぶ","to play"],["休む","やすむ","to rest"],
+  ["会う","あう","to meet"],["待つ","まつ","to wait"],["貸す","かす","to lend"],["借りる","かりる","to borrow"],
+  ["持つ","もつ","to hold / have"],["置く","おく","to put / place"],["送る","おくる","to send"],["もらう","もらう","to receive"],
+  ["あげる","あげる","to give (to others)"],["くれる","くれる","to give (to me)"],["電話する","でんわする","to telephone"],["撮る","とる","to take (photo)"],
+  ["着る","きる","to put on (upper body)"],["脱ぐ","ぬぐ","to take off (clothes)"],["履く","はく","to wear (lower body)"],["かける","かける","to wear (glasses)"],
+  ["切る","きる","to cut"],["引く","ひく","to pull"],["押す","おす","to push"],["消す","けす","to turn off / erase"],
+  ["つける","つける","to turn on / attach"],["ある","ある","to exist (non-living)"],["いる","いる","to exist (living)"],["なる","なる","to become"],
+  ["できる","できる","to be able to / be made"],["いただきます","いただきます","said before eating"],["ごちそうさま","ごちそうさま","said after eating"],
+  ["すみません","すみません","excuse me / sorry"],["ありがとう","ありがとう","thank you"],["どうぞ","どうぞ","please / go ahead"],
+  ["どうも","どうも","thanks / hey"],["はい","はい","yes"],["いいえ","いいえ","no"],["そうです","そうです","that's right"],
+  ["違います","ちがいます","that's wrong / different"],["もう一度","もういちど","once more / again"],["ゆっくり","ゆっくり","slowly"],
+  ["ちょっと","ちょっと","a little / just a moment"],["たくさん","たくさん","a lot / many"],["とても","とても","very"],
+  ["あまり","あまり","not very (+ negative)"],["全然","ぜんぜん","not at all"],["もう","もう","already / anymore"],
+  ["まだ","まだ","still / not yet"],["また","また","again"],["いつも","いつも","always"],["時々","ときどき","sometimes"],
+  ["だいたい","だいたい","mostly / generally"],["はじめて","はじめて","for the first time"],["一緒に","いっしょに","together"],
+  ["一人で","ひとりで","alone / by oneself"],["だれ","だれ","who"],["どこ","どこ","where"],["いつ","いつ","when"],
+  ["どうして","どうして","why"],["どんな","どんな","what kind of"],["どれ","どれ","which one"],["どちら","どちら","which (polite)"],
+  ["こそあど - これ","これ","this (near speaker)"],["それ","それ","that (near listener)"],["あれ","あれ","that (over there)"],["どれ","どれ","which"],
+  ["この","この","this (+ noun)"],["その","その","that (+ noun)"],["あの","あの","that over there (+ noun)"],["どの","どの","which (+ noun)"],
+  ["ここ","ここ","here"],["そこ","そこ","there"],["あそこ","あそこ","over there"],["どこ","どこ","where"],
+  ["こう","こう","like this"],["そう","そう","like that"],["ああ","ああ","like that (over there)"],["どう","どう","how"],
+  ["一枚","いちまい","one flat thing (counter)"],["一冊","いっさつ","one book (counter)"],["一本","いっぽん","one long thing (counter)"],["一杯","いっぱい","one cup / full"],
+  ["一つ","ひとつ","one (native counter)"],["二つ","ふたつ","two"],["三つ","みっつ","three"],["四つ","よっつ","four"],
+  ["五つ","いつつ","five"],["六つ","むっつ","six"],["七つ","ななつ","seven"],["八つ","やっつ","eight"],
+  ["九つ","ここのつ","nine"],["十","とお","ten"],["何枚","なんまい","how many flat things"],["何冊","なんさつ","how many books"],
+  ["何本","なんぼん","how many long things"],["何杯","なんばい","how many cups"],["何人","なんにん","how many people"],
+  ["一人","ひとり","one person"],["二人","ふたり","two people"],["三人","さんにん","three people"],
+  ["〜番","〜ばん","number ~ / rank"],["〜番目","〜ばんめ","the ~th (ordinal)"],["〜階","〜かい","floor / story"],
+  ["一階","いっかい","first floor"],["二階","にかい","second floor"],["何階","なんかい","which floor"],
+  ["〜時間","〜じかん","~ hours (duration)"],["〜分間","〜ふんかん","~ minutes (duration)"],["〜週間","〜しゅうかん","~ weeks"],
+  ["〜か月","〜かげつ","~ months"],["〜年間","〜ねんかん","~ years"],["〜キロ","〜キロ","~ kilograms / km"],
+  ["〜グラム","〜グラム","~ grams"],["〜メートル","〜メートル","~ meters"],["〜センチ","〜センチ","~ centimeters"],
+  ["〜度","〜ど","~ degrees"],["授業","じゅぎょう","class / lesson"],["宿題","しゅくだい","homework"],["試験","しけん","exam / test"],
+  ["答え","こたえ","answer"],["質問","しつもん","question"],["意味","いみ","meaning"],["例","れい","example"],
+  ["練習","れんしゅう","practice"],["説明","せつめい","explanation"],["黒板","こくばん","blackboard"],["ノート","ノート","notebook"],
+  ["鉛筆","えんぴつ","pencil"],["ボールペン","ボールペン","ballpoint pen"],["消しゴム","けしゴム","eraser"],["定規","じょうぎ","ruler"],
+  ["辞書","じしょ","dictionary"],["教科書","きょうかしょ","textbook"],["問題","もんだい","problem / question"],["答え","こたえ","answer"],
+  ["点","てん","point / score / dot"],["番号","ばんごう","number"],["場所","ばしょ","place / location"],["方法","ほうほう","method / way"],
+  ["理由","りゆう","reason"],["話","はなし","story / talk"],["歌","うた","song"],["音楽","おんがく","music"],
+  ["映画","えいが","movie"],["スポーツ","スポーツ","sports"],["旅行","りょこう","travel"],["趣味","しゅみ","hobby"],
+  ["パーティー","パーティー","party"],["プレゼント","プレゼント","present / gift"],["誕生日","たんじょうび","birthday"],["結婚","けっこん","marriage"],
+  ["会議","かいぎ","meeting / conference"],["仕事","しごと","work / job"],["給料","きゅうりょう","salary"],["休み","やすみ","holiday / rest"],
+  ["夏休み","なつやすみ","summer vacation"],["冬休み","ふゆやすみ","winter vacation"],["春休み","はるやすみ","spring break"],
+  ["週末","しゅうまつ","weekend"],["平日","へいじつ","weekday"],["祝日","しゅくじつ","public holiday"],
+  ["ニュース","ニュース","news"],["天気予報","てんきよほう","weather forecast"],["世界","せかい","world"],["社会","しゃかい","society"],
+  ["文化","ぶんか","culture"],["歴史","れきし","history"],["自然","しぜん","nature"],["環境","かんきょう","environment"],
+  ["生活","せいかつ","life / daily living"],["経験","けいけん","experience"],["気持ち","きもち","feeling / emotion"],["夢","ゆめ","dream"],
+  ["将来","しょうらい","future"],["目標","もくひょう","goal / target"],["頑張る","がんばる","to do one's best"],["諦める","あきらめる","to give up"],
+];
+
+const WORDS_PER_DAY = 20;
+const TOTAL_DAYS = Math.ceil(VOCAB.length / WORDS_PER_DAY);
+
+let currentDay = 1;
+let mode = 'browse';
+let revealedCards = new Set();
+let knownCards = new Set();
+let quizIndex = 0;
+let quizShown = false;
+let quizCorrect = 0;
+let quizTotal = 0;
+let quizMode = 'jp'; // 'jp' = show japanese guess english, 'en' = show english guess japanese
+let quizOrder = [];
+
+function getDayWords(day) {
+  const start = (day - 1) * WORDS_PER_DAY;
+  return VOCAB.slice(start, start + WORDS_PER_DAY);
+}
+
+function updateStats() {
+  const words = getDayWords(currentDay);
+  document.getElementById('stat-day').textContent = currentDay;
+  document.getElementById('stat-known').textContent = knownCards.size;
+  const totalKnown = currentDay * WORDS_PER_DAY - (WORDS_PER_DAY - knownCards.size);
+  document.getElementById('stat-total').textContent = Math.max(0, (currentDay - 1) * WORDS_PER_DAY + knownCards.size);
+  const pct = knownCards.size / WORDS_PER_DAY * 100;
+  document.getElementById('prog-fill').style.width = pct + '%';
+}
+
+function changeDay(delta) {
+  const newDay = currentDay + delta;
+  if (newDay < 1 || newDay > TOTAL_DAYS) return;
+  currentDay = newDay;
+  revealedCards = new Set();
+  knownCards = new Set();
+  quizIndex = 0; quizCorrect = 0; quizTotal = 0; quizShown = false;
+  document.getElementById('day-label').textContent = 'Day ' + currentDay;
+  updateStats();
+  if (mode === 'browse') renderBrowse();
+  else renderQuiz();
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('tab-browse').className = 'mode-tab' + (m==='browse'?' active':'');
+  document.getElementById('tab-quiz').className = 'mode-tab' + (m==='quiz'?' active':'');
+  document.getElementById('browse-area').style.display = m==='browse'?'block':'none';
+  document.getElementById('quiz-area').style.display = m==='quiz'?'block':'none';
+  if (m==='browse') renderBrowse();
+  else startQuiz();
+}
+
+function renderBrowse() {
+  const words = getDayWords(currentDay);
+  let html = '<div class="card-grid">';
+  words.forEach((w, i) => {
+    const revealed = revealedCards.has(i);
+    const known = knownCards.has(i);
+    html += `<div class="vocab-card${revealed?' revealed':''}${known?' known':''}" onclick="toggleCard(${i})">
+      <div class="kanji">${w[0]}</div>
+      <div class="reading">${w[1]}</div>
+      <div class="meaning">${w[2]}</div>
+    </div>`;
+  });
+  html += '</div>';
+  html += '<div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:1rem;">Tap a card to reveal meaning. Tap again to mark as known (green).</div>';
+  document.getElementById('browse-area').innerHTML = html;
+}
+
+function toggleCard(i) {
+  if (!revealedCards.has(i)) {
+    revealedCards.add(i);
+  } else if (!knownCards.has(i)) {
+    knownCards.add(i);
+  } else {
+    knownCards.delete(i);
+  }
+  updateStats();
+  renderBrowse();
+}
+
+function startQuiz() {
+  const words = getDayWords(currentDay);
+  quizOrder = words.map((_, i) => i).sort(() => Math.random() - 0.5);
+  quizIndex = 0; quizCorrect = 0; quizTotal = 0; quizShown = false;
+  quizMode = Math.random() > 0.5 ? 'jp' : 'en';
+  renderQuiz();
+}
+
+function renderQuiz() {
+  const words = getDayWords(currentDay);
+  const area = document.getElementById('quiz-area');
+  if (quizIndex >= quizOrder.length) {
+    area.innerHTML = `<div class="all-done">
+      <div style="font-size:32px;margin-bottom:12px;">🎉</div>
+      <div style="font-size:18px;font-weight:500;color:var(--color-text-primary);margin-bottom:8px;">Quiz complete!</div>
+      <div style="font-size:14px;">You got <strong>${quizCorrect}</strong> out of <strong>${quizTotal}</strong> correct today.</div>
+      <div style="margin-top:16px;"><button onclick="startQuiz()" style="padding:8px 20px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);font-size:14px;cursor:pointer;background:transparent;color:var(--color-text-primary);">Retry quiz</button></div>
+    </div>`;
+    return;
+  }
+  const w = words[quizOrder[quizIndex]];
+  const isJP = quizMode === 'jp';
+  const qMain = isJP ? w[0] : w[2];
+  const qSub = isJP ? 'What does this mean?' : 'How do you say this in Japanese?';
+  const answer = isJP ? `${w[2]}  (${w[1]})` : `${w[0]}  ${w[1]}`;
+  const pct = Math.round(quizIndex / quizOrder.length * 100);
+  area.innerHTML = `
+    <div style="font-size:13px;color:var(--color-text-secondary);margin-bottom:10px;">${quizIndex + 1} / ${quizOrder.length}</div>
+    <div class="progress-bar" style="margin-bottom:1rem;"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="quiz-score">Score: ${quizCorrect} / ${quizTotal}</div>
+    <div class="quiz-card${quizShown?' show-answer':''}" id="qcard">
+      <div class="q-main">${qMain}</div>
+      <div class="q-sub">${qSub}</div>
+      <div class="q-answer">${answer}</div>
+    </div>
+    <div class="quiz-controls">
+      ${!quizShown
+        ? `<button onclick="showAnswer()">Reveal answer</button>`
+        : `<button class="btn-correct" onclick="markAnswer(true)">Got it</button>
+           <button class="btn-wrong" onclick="markAnswer(false)">Missed it</button>`
+      }
+    </div>
+  `;
+}
+
+function showAnswer() {
+  quizShown = true;
+  renderQuiz();
+}
+
+function markAnswer(correct) {
+  quizTotal++;
+  if (correct) quizCorrect++;
+  quizIndex++;
+  quizShown = false;
+  quizMode = Math.random() > 0.5 ? 'jp' : 'en';
+  renderQuiz();
+}
+
+renderBrowse();
+updateStats();
+</script>
